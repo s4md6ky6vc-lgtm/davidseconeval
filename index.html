@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Econ Revision Quiz</title>
+
+  <!-- ============ CSS: how the page looks ============ -->
+  <style>
+    /* Colours are stored as variables so they're easy to change in one place */
+    :root {
+      --bg: #f4f5f7;
+      --card: #ffffff;
+      --text: #1d1f23;
+      --muted: #6b7280;
+      --accent: #3b5bdb;
+      --correct: #ff00ff;
+      --wrong: #e03131;
+      --border: #dfe2e6;
+    }
+    /* Dark mode: used automatically if your Mac is set to dark */
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #16181c;
+        --card: #212429;
+        --text: #eceef1;
+        --muted: #9aa0a8;
+        --accent: #748ffc;
+        --border: #34383e;
+      }
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px;
+      width: 100%;
+      max-width: 820px;
+    }
+    h1 { margin: 0 0 4px; font-size: 1.5rem; }
+
+    /* Header: title on the left, live grade on the right */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+    }
+    .grade-box { text-align: right; }
+    .grade-label { color: var(--muted); font-size: 0.85rem; }
+    .grade { font-size: 1.8rem; font-weight: 700; }
+    .grade.good { color: var(--correct); }
+    .grade.poor { color: var(--wrong); }
+
+    /* Two columns: sidebar on the left, question on the right */
+    .layout {
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      gap: 28px;
+    }
+
+    /* Sidebar list of questions */
+    .sidebar-title { color: var(--muted); font-size: 0.85rem; margin-bottom: 8px; }
+    .q-list { display: flex; flex-direction: column; gap: 6px; }
+    .q-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      text-align: left;
+    }
+    .q-item:hover { border-color: var(--accent); }
+    .q-item.current { border: 2px solid var(--accent); font-weight: 600; }
+    /* The coloured dot shows the status of each question */
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid var(--muted);   /* unanswered = empty circle */
+      flex-shrink: 0;
+    }
+    .dot.correct { background: var(--correct); border-color: var(--correct); }
+    .dot.wrong   { background: var(--wrong);   border-color: var(--wrong); }
+    .legend { margin-top: 14px; font-size: 0.8rem; color: var(--muted); line-height: 1.8; }
+    .legend span { display: flex; align-items: center; gap: 8px; }
+
+    /* Previous / Next buttons */
+    .nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 16px; }
+    .secondary {
+      padding: 10px 20px;
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button:disabled.secondary { opacity: 0.4; cursor: default; }
+    .nav .primary { margin-top: 0; }
+
+    /* On narrow screens (e.g. a phone) the sidebar becomes a row of numbered boxes */
+    @media (max-width: 640px) {
+      .layout { grid-template-columns: 1fr; }
+      .q-list { flex-direction: row; flex-wrap: wrap; }
+      .legend { display: none; }
+    }
+    .progress { color: var(--muted); margin-bottom: 20px; }
+    .question { font-size: 1.15rem; font-weight: 600; margin-bottom: 16px; }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+      border-radius: 10px;
+    }
+    .option {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .option:hover:not(:disabled) { border-color: var(--accent); }
+    .option.correct { border-color: var(--correct); background: color-mix(in srgb, var(--correct) 15%, transparent); }
+    .option.wrong   { border-color: var(--wrong);   background: color-mix(in srgb, var(--wrong) 15%, transparent); }
+
+    .explanation {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-left: 4px solid var(--accent);
+      background: color-mix(in srgb, var(--accent) 8%, transparent);
+      border-radius: 6px;
+    }
+    .primary {
+      margin-top: 16px;
+      padding: 10px 20px;
+      background: var(--accent);
+      color: white;
+      border: none;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+  <!-- ============ HTML: what's on the page ============ -->
+  <div class="card">
+    <!-- Header: title + progress on the left, live grade on the right -->
+    <div class="header">
+      <div>
+        <h1>Econ Revision Quiz</h1>
+        <div class="progress" id="progress"></div>
+      </div>
+      <div class="grade-box">
+        <div class="grade-label">Grade</div>
+        <div class="grade" id="grade">–</div>
+      </div>
+    </div>
+
+    <div class="layout">
+      <!-- Sidebar: one button per question, coloured by status -->
+      <nav>
+        <div class="sidebar-title">Questions</div>
+        <div class="q-list" id="q-list"></div>
+        <div class="legend">
+          <span><i class="dot correct"></i> Correct</span>
+          <span><i class="dot wrong"></i> Wrong</span>
+          <span><i class="dot"></i> Unanswered</span>
+        </div>
+      </nav>
+
+      <main>
+        <!-- Quiz screen -->
+        <div id="quiz-screen">
+          <div class="question" id="question"></div>
+          <div id="options"></div>
+          <div class="explanation hidden" id="explanation"></div>
+          <div class="nav">
+            <button class="secondary" id="prev-btn">← Previous</button>
+            <button class="primary" id="next-btn">Next →</button>
+          </div>
+        </div>
+
+        <!-- Results screen (hidden until you finish) -->
+        <div id="results-screen" class="hidden">
+          <p class="question" id="score-text"></p>
+          <p id="score-message"></p>
+          <p class="progress">Click any question in the sidebar to review it.</p>
+          <button class="primary" id="restart-btn">Try again</button>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ============ JavaScript: how the page behaves ============ -->
+  <script>
+    // ---------------------------------------------------------------
+    // QUESTIONS: edit this list to add your own.
+    // Each question needs:
+    //   question:    the question text
+    //   options:     a list of possible answers
+    //   answer:      the position of the correct option (counting from 0)
+    //   explanation: shown after answering, so you learn why
+    // ---------------------------------------------------------------
+    const questions = [
+      {
+        question: "If the price elasticity of demand for a good is -2, demand is…",
+        options: ["Perfectly inelastic", "Inelastic", "Unit elastic", "Elastic"],
+        answer: 3,
+        explanation: "Elasticity above 1 (ignoring the minus sign) means demand is elastic: quantity demanded changes by more than proportionally to price."
+      },
+      {
+        question: "Break-even occurs when…",
+        options: ["Total revenue equals total cost", "Total revenue is greater than total cost", "Total revenue is less than total cost", "Marginal revenue equals marginal cost"],
+        answer: 0,
+        explanation: "Break-even occurs when total revenue equals total cost, meaning the business is not making a profit or a loss."
+      },
+      {
+        question: "A maximum price (price ceiling) set below the equilibrium price causes…",
+        options: ["A surplus", "A shortage", "No effect", "A rise in supply"],
+        answer: 1,
+        explanation: "At a price below equilibrium, quantity demanded exceeds quantity supplied, so there's a shortage."
+      },
+      {
+        question: "GDP measures…",
+        options: [
+          "The total value of final goods and services produced in a country over a period",
+          "The total wealth held by a country's citizens",
+          "Government spending minus tax revenue",
+          "The value of a country's exports"
+        ],
+        answer: 0,
+        explanation: "GDP counts final output produced within a country's borders over a period (usually a quarter or a year)."
+      },
+      {
+        question: "Opportunity cost is…",
+        options: [
+          "The money price of a good",
+          "The cost of starting a business",
+          "The value of the next best alternative given up",
+          "The total cost of all options available"
+        ],
+        answer: 2,
+        explanation: "Opportunity cost is what you give up: the value of the best alternative you didn't choose."
+      },
+      {
+        question: "What is the Bank of England's inflation target?",
+        options: ["0% CPI", "2% CPI", "3% RPI", "5% CPI"],
+        answer: 1,
+        explanation: "The government sets the Bank of England a target of 2% CPI inflation."
+      },
+      {
+        question: "If incomes rise, demand for an inferior good will…",
+        options: ["Rise", "Fall", "Stay the same", "Become perfectly elastic"],
+        answer: 1,
+        explanation: "Inferior goods have a negative income elasticity: as people get richer they buy less of them (e.g. switching from value brands)."
+      },
+      {
+        question: "In the long run, firms in perfect competition earn…",
+        options: ["Supernormal profit", "Losses", "Normal profit", "Monopoly profit"],
+        answer: 2,
+        explanation: "Free entry and exit removes supernormal profits, so firms earn normal profit in the long run."
+      },
+      {
+        question: "A profit-maximising monopolist produces where…",
+        options: ["Price = MC", "MR = MC", "AR = AC", "Total revenue is highest"],
+        answer: 1,
+        explanation: "Every profit-maximising firm produces where marginal revenue equals marginal cost."
+      },
+      {
+        question: "Fiscal policy involves changes to…",
+        options: [
+          "Interest rates",
+          "The money supply",
+          "Exchange rates",
+          "Government spending and taxation"
+        ],
+        answer: 3,
+        explanation: "Fiscal policy is the government's use of spending and taxation. Interest rates and money supply are monetary policy."
+      },
+      {
+        question: "With a negative production externality (e.g. pollution), a free market will…",
+        options: [
+          "Produce too little of the good",
+          "Produce the socially optimal amount",
+          "Produce too much of the good",
+          "Stop producing the good"
+        ],
+        answer: 2,
+        explanation: "Firms ignore the external cost, so private cost is below social cost and the market overproduces."
+      }
+    ];
+
+    // ---------------------------------------------------------------
+    // Quiz logic (you don't need to change anything below to add questions)
+    // ---------------------------------------------------------------
+
+    // Grab the parts of the page we need to update
+    const progressEl    = document.getElementById("progress");
+    const gradeEl       = document.getElementById("grade");
+    const qListEl       = document.getElementById("q-list");
+    const questionEl    = document.getElementById("question");
+    const optionsEl     = document.getElementById("options");
+    const explanationEl = document.getElementById("explanation");
+    const prevBtn       = document.getElementById("prev-btn");
+    const nextBtn       = document.getElementById("next-btn");
+    const quizScreen    = document.getElementById("quiz-screen");
+    const resultsScreen = document.getElementById("results-screen");
+    const scoreText     = document.getElementById("score-text");
+    const scoreMessage  = document.getElementById("score-message");
+    const restartBtn    = document.getElementById("restart-btn");
+
+    let order = [];        // the shuffled order of questions for this attempt
+    let current = 0;       // which question we're on
+    let answers = [];      // the option you picked for each question, or null if unanswered
+
+    // Shuffle a list into random order (so each attempt is different)
+    function shuffle(list) {
+      const copy = [...list];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    // Is question number i correct, wrong, or unanswered?
+    function statusOf(i) {
+      if (answers[i] === null) return "unanswered";
+      return answers[i] === order[i].answer ? "correct" : "wrong";
+    }
+
+    // Count how many questions are answered, and how many of those are correct
+    function tally() {
+      let answered = 0, correct = 0;
+      order.forEach((q, i) => {
+        if (answers[i] !== null) answered++;
+        if (statusOf(i) === "correct") correct++;
+      });
+      return { answered, correct };
+    }
+
+    // Start (or restart) the quiz
+    function startQuiz() {
+      order = shuffle(questions);
+      answers = order.map(() => null);   // nothing answered yet
+      current = 0;
+      quizScreen.classList.remove("hidden");
+      resultsScreen.classList.add("hidden");
+      render();
+    }
+
+    // Redraw everything after any change
+    function render() {
+      showQuestion();
+      renderSidebar();
+      updateGrade();
+    }
+
+    // Display the current question. If it was already answered, show that answer again.
+    function showQuestion() {
+      const q = order[current];
+      const { answered } = tally();
+      progressEl.textContent = `Question ${current + 1} of ${order.length} · ${answered} answered`;
+      questionEl.textContent = q.question;
+      optionsEl.innerHTML = "";
+
+      q.options.forEach((optionText, index) => {
+        const btn = document.createElement("button");
+        btn.className = "option";
+        btn.textContent = optionText;
+        btn.addEventListener("click", () => checkAnswer(index));
+        optionsEl.appendChild(btn);
+      });
+
+      const chosen = answers[current];
+      if (chosen !== null) {
+        // Already answered: lock the buttons and colour them
+        optionsEl.querySelectorAll(".option").forEach((btn, index) => {
+          btn.disabled = true;
+          if (index === q.answer) btn.classList.add("correct");
+          else if (index === chosen) btn.classList.add("wrong");
+        });
+        explanationEl.textContent = q.explanation;
+        explanationEl.classList.remove("hidden");
+      } else {
+        explanationEl.classList.add("hidden");
+      }
+
+      // Previous is greyed out on the first question; Next becomes "See results" on the last
+      prevBtn.disabled = current === 0;
+      nextBtn.textContent = current === order.length - 1 ? "See results" : "Next →";
+    }
+
+    // Save the chosen answer (answers can't be changed once given), then redraw
+    function checkAnswer(chosenIndex) {
+      if (answers[current] !== null) return;
+      answers[current] = chosenIndex;
+      render();
+    }
+
+    // Draw one sidebar button per question, with a dot showing its status
+    function renderSidebar() {
+      qListEl.innerHTML = "";
+      order.forEach((q, i) => {
+        const btn = document.createElement("button");
+        btn.className = "q-item" + (i === current && !quizScreen.classList.contains("hidden") ? " current" : "");
+        btn.title = statusOf(i);   // hover to see the status in words
+        btn.innerHTML = `<i class="dot ${statusOf(i)}"></i> Q${i + 1}`;
+        btn.addEventListener("click", () => goTo(i));
+        qListEl.appendChild(btn);
+      });
+    }
+
+    // Grade = correct ÷ answered so far, shown top right
+    function updateGrade() {
+      const { answered, correct } = tally();
+      gradeEl.className = "grade";
+      if (answered === 0) {
+        gradeEl.textContent = "–";
+        return;
+      }
+      const percent = Math.round((correct / answered) * 100);
+      gradeEl.textContent = `${percent}%`;
+      if (percent >= 70) gradeEl.classList.add("good");
+      else if (percent < 50) gradeEl.classList.add("poor");
+    }
+
+    // Jump to any question (used by the sidebar and the Previous/Next buttons)
+    function goTo(i) {
+      current = i;
+      quizScreen.classList.remove("hidden");
+      resultsScreen.classList.add("hidden");
+      render();
+    }
+
+    function showResults() {
+      quizScreen.classList.add("hidden");
+      resultsScreen.classList.remove("hidden");
+      renderSidebar();   // removes the "current" highlight
+      const { answered, correct } = tally();
+      const unanswered = order.length - answered;
+      progressEl.textContent = "Finished!";
+      if (answered === 0) {
+        scoreText.textContent = "You didn't answer any questions.";
+        scoreMessage.textContent = "Click a question in the sidebar to start.";
+        return;
+      }
+      const percent = Math.round((correct / answered) * 100);
+      scoreText.textContent = `Grade: ${percent}% (${correct} correct out of ${answered} answered)`;
+      scoreMessage.textContent =
+        (unanswered > 0 ? `${unanswered} left unanswered. ` : "") +
+        (percent >= 80 ? "Excellent, you know this well." :
+         percent >= 50 ? "Good effort. Review the ones you missed and try again." :
+                         "Worth another revision session. Read the explanations and retry.");
+    }
+
+    prevBtn.addEventListener("click", () => goTo(current - 1));
+    nextBtn.addEventListener("click", () => {
+      if (current === order.length - 1) showResults();
+      else goTo(current + 1);
+    });
+    restartBtn.addEventListener("click", startQuiz);
+
+    startQuiz();
+  </script>
+</body>
+</html>
